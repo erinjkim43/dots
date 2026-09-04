@@ -228,6 +228,8 @@ return {
 				"intelephense",
 				"tailwindcss-language-server", -- tailwindcss
 				"stylua", -- Used to format Lua code
+				"eslint_d", -- nvim-lint JS/TS linter
+				"prettier", -- conform formatter for JS/TS/JSON/CSS/HTML/YAML/MD
 			},
 		})
 
