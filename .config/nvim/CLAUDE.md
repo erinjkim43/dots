@@ -104,6 +104,13 @@ Personal Neovim configuration built with Lua, using Lazy.nvim plugin manager. Or
 - `<leader>gf`: LazyGit history for current file
 - `<leader>hb` / `<leader>hB`: Blame line / toggle inline blame (gitsigns); push and pull happen inside LazyGit (`P` / `p`)
 
+### Copilot (copilot.vim, insert mode)
+
+- `<Tab>`: Accept suggestion (blink.cmp accepts with `<CR>`, so no clash)
+- `<M-]>` / `<M-[>`: Next/previous suggestion
+- `<C-]>`: Dismiss suggestion
+- `:Copilot setup` / `:Copilot status` / `:Copilot disable`
+
 ### Session Management
 
 - `<leader>sr`: Restore session
