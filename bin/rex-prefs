@@ -6,6 +6,10 @@
   rex-prefs import   apply that file to this Mac
 
 Keybindings live in ~/.config/rex/init.lua, which yadm tracks directly.
+
+Imported themes (Settings > Theme > Import) aren't copied. Each Mac gives an
+imported theme its own ID, so the file saves a selected one as "custom:<name>",
+and importing it needs a theme with that name already on this Mac.
 """
 import argparse
 import json
@@ -27,6 +31,8 @@ SKIP = {
     "Workspace.programActivitySeen",
     "Workspace.terminalFontPointSize",  # the mini's bigger display uses a larger size
 }
+THEME_KEYS = {"Workspace.darkThemeID", "Workspace.lightThemeID"}
+CUSTOM = "custom:"
 
 
 def is_simple(value):
@@ -35,14 +41,32 @@ def is_simple(value):
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
-def read_shared(domain):
+def read_prefs(domain):
     result = subprocess.run(["defaults", "export", domain, "-"], capture_output=True)
-    prefs = plistlib.loads(result.stdout) if result.returncode == 0 else {}
-    return {
+    return plistlib.loads(result.stdout) if result.returncode == 0 else {}
+
+
+def custom_themes(prefs):
+    """Map each imported theme's ID to its name."""
+    try:
+        themes = json.loads(prefs.get("Workspace.customThemes", b"[]"))
+    except ValueError:
+        return {}
+    return {t["id"]: t["name"] for t in themes if "id" in t and "name" in t}
+
+
+def read_shared(domain):
+    prefs = read_prefs(domain)
+    names = custom_themes(prefs)
+    shared = {
         k: v
         for k, v in sorted(prefs.items())
         if k.startswith(PREFIXES) and k not in SKIP and is_simple(v)
     }
+    for key in THEME_KEYS & shared.keys():
+        if shared[key] in names:
+            shared[key] = CUSTOM + names[shared[key]]
+    return shared
 
 
 def read_file(path):
@@ -91,15 +115,26 @@ def cmd_diff(args):
 
 def cmd_import(args):
     diff = changes(read_shared(args.domain), read_file(args.file))
+    ids = {name: id for id, name in custom_themes(read_prefs(args.domain)).items()}
+    updated = 0
     for key, here, saved in diff:
-        if saved is None:
+        value = saved
+        if key in THEME_KEYS and isinstance(saved, str) and saved.startswith(CUSTOM):
+            name = saved[len(CUSTOM):]
+            if name not in ids:
+                print(f"{key}: skipped, this Mac has no imported theme named {name!r}. "
+                      "Import it in Settings > Theme, then run this again.")
+                continue
+            value = ids[name]
+        if value is None:
             subprocess.run(["defaults", "delete", args.domain, key], check=True)
         else:
-            subprocess.run(["defaults", "write", args.domain, key, *write_args(saved)], check=True)
+            subprocess.run(["defaults", "write", args.domain, key, *write_args(value)], check=True)
         print(f"{key}: {show(here)} -> {show(saved)}")
-    if diff:
-        print(f"Updated {len(diff)} settings. If Rex doesn't show them, quit and reopen it.")
-    else:
+        updated += 1
+    if updated:
+        print(f"Updated {updated} settings. If Rex doesn't show them, quit and reopen it.")
+    elif not diff:
         print("This Mac already matches the saved settings.")
 
 
