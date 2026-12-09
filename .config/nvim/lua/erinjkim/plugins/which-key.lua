@@ -10,7 +10,6 @@ return {
       { "<leader>e", group = "explorer" },
       { "<leader>f", group = "find" },
       { "<leader>g", group = "git" },
-      { "<leader>h", group = "git hunks" },
       { "<leader>i", group = "ai" },
       { "<leader>s", group = "session/split" },
       { "<leader>t", group = "tabs/toggle" },
