@@ -1,6 +1,10 @@
+onboarding = false
 # herdr configuration
 # Keybindings aligned with ~/.tmux.conf habits, plus Herdr-specific shortcuts.
 # Apply edits with: herdr server reload-config   (or prefix+shift+r)
+
+[theme]
+name = "catppuccin"
 
 [keys]
 # Same leader as tmux.
@@ -9,22 +13,32 @@ prefix = "ctrl+b"
 # --- tmux habits ---
 split_vertical = "prefix+|"        # tmux: bind | split-window -h  (side by side)
 split_horizontal = "prefix+minus"  # tmux: bind - split-window -v  (stacked)
-zoom = "prefix+m"                  # tmux: bind -r m resize-pane -Z
+zoom = ["prefix+m", "prefix+z"]    # tmux: bind -r m resize-pane -Z (keep default z)
 detach = "prefix+d"                # tmux: prefix+d detaches
 close_pane = "prefix+x"            # tmux: prefix+x kills pane
+
+# reload on prefix+r (tmux habit); resize mode moved off prefix+r
+reload_config = "prefix+r"
+resize_mode = "prefix+shift+r"
+
+# resize with prefix+hjkl (tmux: bind -r h/j/k/l resize-pane)
+resize_pane_left = "prefix+h"
+resize_pane_down = "prefix+j"
+resize_pane_up = "prefix+k"
+resize_pane_right = "prefix+l"
 
 # --- moved to free prefix+e / prefix+o for the herdr-nvim plugin below ---
 edit_scrollback = "prefix+shift+e"
 open_notification_target = "prefix+shift+o"
 
-# --- pane focus: tmux/vim-tmux-navigator style ---
-# ctrl+h/j/k/l are direct chords. Herdr claims them before nvim, blink-cmp,
-# and Telescope see them. Drop the "ctrl+X" entries if that bites; the
-# ctrl+alt form is the conflict-free chord Herdr's docs recommend.
-focus_pane_left = ["prefix+h", "ctrl+h", "ctrl+alt+h"]
-focus_pane_down = ["prefix+j", "ctrl+j", "ctrl+alt+j"]
-focus_pane_up = ["prefix+k", "ctrl+k", "ctrl+alt+k"]
-focus_pane_right = ["prefix+l", "ctrl+l", "ctrl+alt+l"]
+# --- pane focus ---
+# prefix+hjkl stays on resize (tmux habit), so focus uses ctrl+alt+hjkl.
+# Plain ctrl+h/j/k/l are left for apps: herdr would otherwise claim them
+# before nvim sees them, which broke nvim window navigation.
+focus_pane_left = "ctrl+alt+h"
+focus_pane_down = "ctrl+alt+j"
+focus_pane_up = "ctrl+alt+k"
+focus_pane_right = "ctrl+alt+l"
 
 # --- spaces (workspaces): ctrl+1..9 jumps directly, no prefix ---
 switch_workspace = "ctrl+1..9"
@@ -38,13 +52,14 @@ next_agent = "ctrl+down"
 # tabs: see the matching `keybind = super+...=unbind` lines in
 # ~/.config/ghostty/config. Herdr sees them via the kitty keyboard protocol.
 switch_tab = ["prefix+1..9", "cmd+1..9"]
-new_tab = ["prefix+t", "cmd+t"]
+new_tab = ["prefix+t", "prefix+c", "cmd+t"]
 
 # --- lazygit in a floating popup over the current pane ---
 [[keys.command]]
-key = "prefix+ctrl+g"
+key = ["prefix+ctrl+g", "prefix+alt+g"]
 type = "popup"
 command = "lazygit"
+description = "lazygit"
 width = "90%"
 height = "90%"
 
@@ -61,3 +76,18 @@ key = "prefix+o"
 type = "plugin_action"
 command = "chmarax.herdr-nvim.pick-file"
 description = "open file from agent output"
+
+[ui]
+# desktop tab row at the top
+tab_bar_position = "top"
+# tmux-style internal splitters only, no outer frame
+pane_outer_borders = false
+# no tab row until a second tab exists
+hide_tab_bar_when_single_tab = true
+# blocked/waiting agents float to the top of the sidebar
+agent_panel_sort = "priority"
+show_agent_labels_on_pane_borders = true
+
+# macOS notification when a background agent finishes or needs input
+[ui.toast]
+delivery = "system"
