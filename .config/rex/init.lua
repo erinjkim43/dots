@@ -65,9 +65,9 @@ rex.bind("cmd+9", "client.tab.goto", { index = 9 })
 rex.bind("ctrl+b>t", "client.tab.new")
 rex.bind("ctrl+b>c", "client.tab.new")
 
--- Floating nvim at 90% of the window, opened in the focused pane's directory.
--- The foreground process's cwd is where a running program such as claude was
--- started; the shell's reported pwd is the fallback.
+-- Floating nvim and lazygit at 90% of the window, opened in the focused pane's
+-- directory. The foreground process's cwd is where a running program such as
+-- claude was started; the shell's reported pwd is the fallback.
 local function pane_dir()
   local t = "com.superlogical.terminal"
   local p = rex.block.call(t, "process", {})
@@ -79,24 +79,36 @@ local function pane_dir()
   end
 end
 
+-- The float closes when the program exits.
+local function float_program(ctx, program)
+  local dir = ctx.block_id and pane_dir() or nil
+  local layer, err = rex.session.new_layer{
+    bounds = { 0.05, 0.05, 0.9, 0.9 },
+    focus  = true,
+    layout = rex.layout.block{
+      flavor  = "com.superlogical.terminal.shell",
+      options = { cwd = dir, command = { program } },
+    },
+  }
+  if err ~= nil then error(err, 0) end
+  return { layer_id = layer.layer_id, block_id = layer.block_ids[1], cwd = dir }
+end
+
 rex.action{
   name        = "float_nvim",
   title       = "Open nvim in Floating Pane",
   description = "Opens nvim at 90% of the window in the focused pane's directory.",
   keywords    = "editor vim float",
-  run         = function(ctx, args)
-    local dir = ctx.block_id and pane_dir() or nil
-    local layer, err = rex.session.new_layer{
-      bounds = { 0.05, 0.05, 0.9, 0.9 },
-      focus  = true,
-      layout = rex.layout.block{
-        flavor  = "com.superlogical.terminal.shell",
-        options = { cwd = dir, command = { "nvim" } },
-      },
-    }
-    if err ~= nil then error(err, 0) end
-    return { layer_id = layer.layer_id, block_id = layer.block_ids[1], cwd = dir }
-  end,
+  run         = function(ctx) return float_program(ctx, "nvim") end,
+}
+
+rex.action{
+  name        = "float_lazygit",
+  title       = "Open lazygit in Floating Pane",
+  description = "Opens lazygit at 90% of the window in the focused pane's directory.",
+  keywords    = "git lg float",
+  run         = function(ctx) return float_program(ctx, "lazygit") end,
 }
 
 rex.bind("ctrl+b>e", "float_nvim")
+rex.bind("ctrl+b>g", "float_lazygit")
