@@ -2,7 +2,7 @@
   "Workspace.activityGrouping": "priority",
   "Workspace.appearance": "dark",
   "Workspace.cursorShadersEnabled": false,
-  "Workspace.darkThemeID": "midnight-tundra",
+  "Workspace.darkThemeID": "custom:Catppuccin Mocha",
   "Workspace.interfaceStyle": "blendTheme",
   "Workspace.lightThemeID": "merino-light",
   "Workspace.paneDensity": "comfortable",
