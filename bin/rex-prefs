@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Sync Rex's app settings between Macs through the dotfiles repo.
+
+  rex-prefs export   save this Mac's settings to ~/.config/rex/app-prefs.json
+  rex-prefs diff     show where this Mac differs from that file
+  rex-prefs import   apply that file to this Mac
+
+Keybindings live in ~/.config/rex/init.lua, which yadm tracks directly.
+"""
+import argparse
+import json
+import plistlib
+import subprocess
+import sys
+from pathlib import Path
+
+DOMAIN = "com.superlogical.rex"
+FILE = Path.home() / ".config/rex/app-prefs.json"
+
+# Other keys in the domain belong to one machine (client label, window frames,
+# server and Tailscale state) or are the app's own bookkeeping.
+PREFIXES = ("Workspace.", "rex.agents.")
+SKIP = {
+    "Workspace.activityGroupingResetToPriority",
+    "Workspace.lastFocusedSession",
+    "Workspace.launchKeyboardLayoutID",
+    "Workspace.programActivitySeen",
+    "Workspace.terminalFontPointSize",  # the mini's bigger display uses a larger size
+}
+
+
+def is_simple(value):
+    if isinstance(value, (bool, int, float, str)):
+        return True
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def read_shared(domain):
+    result = subprocess.run(["defaults", "export", domain, "-"], capture_output=True)
+    prefs = plistlib.loads(result.stdout) if result.returncode == 0 else {}
+    return {
+        k: v
+        for k, v in sorted(prefs.items())
+        if k.startswith(PREFIXES) and k not in SKIP and is_simple(v)
+    }
+
+
+def read_file(path):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        sys.exit(f"{path} not found. Run `rex-prefs export` on the Mac to copy from.")
+
+
+def changes(current, saved):
+    keys = sorted(set(current) | set(saved))
+    return [(k, current.get(k), saved.get(k)) for k in keys if current.get(k) != saved.get(k)]
+
+
+def write_args(value):
+    # bool before int, since True is an int in Python
+    if isinstance(value, bool):
+        return ["-bool", "true" if value else "false"]
+    if isinstance(value, int):
+        return ["-int", str(value)]
+    if isinstance(value, float):
+        return ["-float", repr(value)]
+    if isinstance(value, list):
+        return ["-array", *value]
+    return ["-string", value]
+
+
+def show(value):
+    return "(default)" if value is None else json.dumps(value)
+
+
+def cmd_export(args):
+    prefs = read_shared(args.domain)
+    args.file.parent.mkdir(parents=True, exist_ok=True)
+    args.file.write_text(json.dumps(prefs, indent=2) + "\n")
+    print(f"Saved {len(prefs)} settings to {args.file}")
+
+
+def cmd_diff(args):
+    diff = changes(read_shared(args.domain), read_file(args.file))
+    if not diff:
+        print("This Mac matches the saved settings.")
+    for key, here, saved in diff:
+        print(f"{key}: this Mac {show(here)}, saved {show(saved)}")
+
+
+def cmd_import(args):
+    diff = changes(read_shared(args.domain), read_file(args.file))
+    for key, here, saved in diff:
+        if saved is None:
+            subprocess.run(["defaults", "delete", args.domain, key], check=True)
+        else:
+            subprocess.run(["defaults", "write", args.domain, key, *write_args(saved)], check=True)
+        print(f"{key}: {show(here)} -> {show(saved)}")
+    if diff:
+        print(f"Updated {len(diff)} settings. If Rex doesn't show them, quit and reopen it.")
+    else:
+        print("This Mac already matches the saved settings.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["export", "diff", "import"])
+    parser.add_argument("--file", type=Path, default=FILE, help=f"settings file (default {FILE})")
+    parser.add_argument("--domain", default=DOMAIN, help=f"defaults domain (default {DOMAIN})")
+    args = parser.parse_args()
+    {"export": cmd_export, "diff": cmd_diff, "import": cmd_import}[args.command](args)
+
+
+if __name__ == "__main__":
+    main()
